@@ -1,36 +1,59 @@
+
 name: BetaVideo Android Build
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
+    name: Build BetaVideo APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup JDK
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Extract project
         run: |
+          mkdir -p extracted
           unzip -q BetaVideo-1.0.0-source.zip -d extracted
-          find extracted -name gradlew -type f
+
+      - name: Locate Gradle project
+        id: project
+        run: |
+          GRADLEW=$(find extracted -type f -name gradlew -print -quit)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: No se encontró gradlew."
+            echo "Archivos encontrados:"
+            find extracted -maxdepth 5 -type f | head -100
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          echo "Proyecto encontrado: $PROJECT_DIR"
 
       - name: Build APK
         run: |
-          chmod +x extracted/gradlew
-          ./extracted/gradlew -p extracted assembleDebug
+          PROJECT_DIR="${{ steps.project.outputs.dir }}"
+          chmod +x "$PROJECT_DIR/gradlew"
+          "$PROJECT_DIR/gradlew" -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BetaVideo-Debug-APK
           path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
