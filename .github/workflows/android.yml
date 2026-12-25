@@ -16,16 +16,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
       - name: Extract project
         run: |
           mkdir -p extracted
+
+          if [ ! -f "BetaVideo-1.0.0-source.zip" ]; then
+            echo "ERROR: No se encontró BetaVideo-1.0.0-source.zip"
+            echo "Archivos disponibles:"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+
           unzip -q BetaVideo-1.0.0-source.zip -d extracted
 
       - name: Locate Gradle project
@@ -35,8 +36,7 @@ jobs:
 
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: No se encontró gradlew."
-            echo "Archivos encontrados:"
-            find extracted -maxdepth 5 -type f | head -100
+            find extracted -maxdepth 6 -type f
             exit 1
           fi
 
@@ -45,11 +45,21 @@ jobs:
 
           echo "Proyecto encontrado: $PROJECT_DIR"
 
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Build APK
         run: |
           PROJECT_DIR="${{ steps.project.outputs.dir }}"
+
           chmod +x "$PROJECT_DIR/gradlew"
-          "$PROJECT_DIR/gradlew" -p "$PROJECT_DIR" assembleDebug
+
+          "$PROJECT_DIR/gradlew" \
+            -p "$PROJECT_DIR" \
+            assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
